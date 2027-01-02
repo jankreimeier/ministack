@@ -987,6 +987,24 @@ def test_eventbridge_put_rule_update_keeps_no_omitted_values(eb):
         eb.remove_targets(Rule=name, Ids=["t"])
         eb.delete_rule(Name=name)
 
+@pytest.mark.parametrize("created_with", [[], [{"Key": "stage", "Value": "dev"}]], ids=["untagged", "tagged"])
+def test_eventbridge_put_rule_update_ignores_tags(eb, created_with):
+    """Captured on AWS (us-east-1, 2027-01-02): the update succeeds and the rule keeps the tags it had."""
+    name = f"eb-rule-tags-{_uuid_mod.uuid4().hex[:8]}"
+    new_tags = [{"Key": "stage", "Value": "prod"}, {"Key": "team", "Value": "ops"}]
+    arn = eb.put_rule(Name=name, ScheduleExpression="rate(1 day)", Tags=created_with)["RuleArn"]
+    try:
+        eb.put_rule(Name=name, ScheduleExpression="rate(1 day)", Description="second", Tags=new_tags)
+        assert eb.describe_rule(Name=name)["Description"] == "second"
+        assert eb.list_tags_for_resource(ResourceARN=arn)["Tags"] == created_with
+
+        # A deleted rule is new again, so its tags count.
+        eb.delete_rule(Name=name)
+        eb.put_rule(Name=name, ScheduleExpression="rate(1 day)", Tags=new_tags)
+        assert eb.list_tags_for_resource(ResourceARN=arn)["Tags"] == new_tags
+    finally:
+        eb.delete_rule(Name=name)
+
 def test_eventbridge_put_targets_v2(eb):
     eb.put_rule(Name="eb-tgt-v2", ScheduleExpression="rate(10 minutes)", State="ENABLED")
     eb.put_targets(

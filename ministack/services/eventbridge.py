@@ -601,7 +601,8 @@ def _put_rule(data):
     }
 
     tags = data.get("Tags", [])
-    if tags:
+    # AWS ignores Tags on an update: only TagResource and UntagResource change them.
+    if tags and not existing:
         _tags[arn] = {t["Key"]: t["Value"] for t in tags}
 
     return json_response({"RuleArn": arn})
